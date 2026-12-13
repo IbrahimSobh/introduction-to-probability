@@ -332,6 +332,13 @@ input[type="range"] { max-width: 100%; }
 /* Bayes' theorem: the four named parts */
 :root { --bz-post: #c2187a; --bz-prior: #087284; --bz-like: #1a7a35; --bz-marg: #2b4fc9; }
 :root[data-theme="dark"] { --bz-post: #f06fb4; --bz-prior: #3cc6da; --bz-like: #55c977; --bz-marg: #8aa6ff; }
+/* looping GIF with a light and a dark version: show the one that matches the theme */
+.loopgif { margin: 18px auto; max-width: 560px; text-align: center; }
+.loopgif img { display: block; width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--border); }
+.loopgif .gif-dark { display: none; }
+:root[data-theme="dark"] .loopgif .gif-light { display: none; }
+:root[data-theme="dark"] .loopgif .gif-dark { display: block; }
+.loopgif figcaption { font-size: .9rem; color: var(--muted); margin-top: 6px; }
 .bz-post { --c: var(--bz-post); } .bz-prior { --c: var(--bz-prior); } .bz-like { --c: var(--bz-like); } .bz-marg { --c: var(--bz-marg); }
 .bz-c { color: var(--c); font-weight: 700; }
 .w-belief .bc-eq { font-size: .95rem; line-height: 2; padding: 8px 12px; background: var(--surface-2); border-radius: 8px; margin: 0 0 8px; }
@@ -1666,7 +1673,12 @@ p_not = 1 - len(hearts) / 52                     # 39/52`, "cards.py");
     <div class="code"></div>
   </div>
   </div>
-  <p>So conditioning just <b>rescales</b> the overlap by the size of B: P(A | B) = P(A ∩ B) ÷ P(B) = (2/6) ÷ (3/6) = 2/3. Turned around, it gives the multiplication rule for probabilities: P(A ∩ B) = P(B) × P(A | B) = 3/6 × 2/3 = 2/6.</p>
+  <p>So conditioning just <b>divides</b> the overlap by the size of B: P(A | B) = P(A ∩ B) ÷ P(B) = (2/6) ÷ (3/6) = 2/3. Turned around, it gives the multiplication rule for probabilities: P(A ∩ B) = P(B) × P(A | B) = 3/6 × 2/3 = 2/6 (that is, 1/3).</p>
+  <figure class="loopgif">
+    <img class="gif-light" src="images/conditional-probability-loop.gif" width="720" height="720" loading="lazy" alt="Looping animation in 6 steps. 1, Start: one die roll with 6 equally likely outcomes. 2, Mark A and B: a row for A (even) lights 2, 4 and 6 in blue, a row for B (greater than 3) lights 4, 5 and 6 in green, and 4 and 6, which are in both rows, are boxed as A and B. 3, Given B: 1, 2 and 3 are ruled out. 4, Stretch B: B's 3 outcomes stretch to fill the whole bar, so P(A given B) = 2/3. 5, Divide: P(A given B) = P(A and B) divided by P(B), and in numbers 2/3 = 2/6 divided by 3/6, where the 6s cancel. 6, Takeaway: divide by P(B), and B becomes the whole world.">
+    <img class="gif-dark" src="images/conditional-probability-loop-dark.gif" width="720" height="720" loading="lazy" alt="Looping animation in 6 steps. 1, Start: one die roll with 6 equally likely outcomes. 2, Mark A and B: a row for A (even) lights 2, 4 and 6 in blue, a row for B (greater than 3) lights 4, 5 and 6 in green, and 4 and 6, which are in both rows, are boxed as A and B. 3, Given B: 1, 2 and 3 are ruled out. 4, Stretch B: B's 3 outcomes stretch to fill the whole bar, so P(A given B) = 2/3. 5, Divide: P(A given B) = P(A and B) divided by P(B), and in numbers 2/3 = 2/6 divided by 3/6, where the 6s cancel. 6, Takeaway: divide by P(B), and B becomes the whole world.">
+    <figcaption>The whole idea in one loop: given B, B becomes the whole world, so we divide by P(B).</figcaption>
+  </figure>
   <p>P(A ∩ B), the chance that A and B both happen, is called the <b>joint probability</b> of A and B. It's also written P(A and B) or P(A, B); all three mean the same thing. You'll see joint probabilities laid out as a table in lesson 9.</p>
 <script>
 (() => {
