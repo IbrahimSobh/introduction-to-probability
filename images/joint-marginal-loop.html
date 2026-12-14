@@ -91,7 +91,7 @@ const STACK = [C.top, C.right, C.left];
 const shade = c => [mix(c, '#FFFFFF', 0.25), c, mix(c, '#000000', 0.22)];
 
 // ===== TIMELINE (seconds) =====
-const STEPS = ['Start', 'Joint', 'Hours totals', 'Grade totals', 'Conditional', 'Takeaway'];
+const STEPS = ['Start', 'Joint', 'Marginal: hours', 'Marginal: grades', 'Conditional', 'Takeaway'];
 const RESET = 35.2;
 const SW = [[null, 3.5], [3.5, 8.5], [8.5, 14.5], [14.5, 23.5], [23.5, 29.5], [29.5, null]];
 function stepLevel(s, i) {
@@ -106,8 +106,8 @@ const COND = [[23.7, 24.4], [29.5, 30.1]];           // other rows fade, then co
 const CAPS = [
   [[null, 3.5], '100 students, sorted two ways: hours and grade', 'Each stack is one cell: the students with that pair', null, 'ink'],
   [[3.5, 8.5], 'P(9+ h, A): studies 9+ h AND gets an A', 'Joint: the one gold cell, out of all 100 students', 'P(9+ h, A) = 12 \u00F7 100 = 0.12', 'ink'],
-  [[8.5, 14.5], 'Push each row onto the left wall: the hours totals', 'Add out the grade: each row\u2019s students, whatever their grade', 'Hours totals: 18 + 27 + 30 + 25 = 100', 'hr'],
-  [[14.5, 19.8], 'Push each column onto the right wall: the grade totals', 'Add out the hours: each column\u2019s students, whatever their hours', 'Grade totals: 17 + 27 + 32 + 24 = 100', 'gr'],
+  [[8.5, 14.5], 'Marginal of hours: push each row onto the left wall', 'Add out the grade: each row\u2019s students, whatever their grade', 'Hours totals: 18 + 27 + 30 + 25 = 100', 'hr'],
+  [[14.5, 19.8], 'Marginal of grades: push each column onto the right wall', 'Add out the hours: each column\u2019s students, whatever their hours', 'Grade totals: 17 + 27 + 32 + 24 = 100', 'gr'],
   [[19.8, 23.5], 'P(A): gets an A, no matter how many hours', 'Marginal: the whole gold A column, out of all 100', 'P(A) = (1 + 3 + 8 + 12) \u00F7 100 = 24 \u00F7 100 = 0.24', 'gr'],
   [[23.5, 29.5], 'P(A | 9+ h): gets an A, given they study 9+ h', 'Of the 25 who study 9+ h, 12 got an A and 13 did not', 'P(A | 9+ h) = 12 \u00F7 25 = 0.48', 'ink'],
   [[29.5, null], 'Three questions, one grid:', null, null, 'ink'],
@@ -189,8 +189,8 @@ function walls(s, cond) {
   }
   // wall titles
   const ha = seg(s, HRS(0), HRS(0) + 0.5), ga = seg(s, GRS(0), GRS(0) + 0.5);
-  ctx.globalAlpha = ha; txt('hours totals', 250, 330, 30, 800, C.hr, 'right'); ctx.globalAlpha = 1;
-  ctx.globalAlpha = ga; txt('grade totals', 830, 330, 30, 800, C.gr); ctx.globalAlpha = 1;
+  ctx.globalAlpha = ha; txt('marginal: hours', 150, 330, 28, 800, C.hr, 'center'); ctx.globalAlpha = 1;
+  ctx.globalAlpha = ga; txt('marginal: grades', 930, 330, 28, 800, C.gr, 'center'); ctx.globalAlpha = 1;
 }
 
 function floorAndLabels() {
@@ -263,12 +263,18 @@ function captions(s) {
       txt(sum, W / 2, 948, 32, 800, C[role], 'center');
     }
     if (i === 6) {   // the three kinds, one line each
-      const rows = [['Joint', '12 \u00F7 100 = 0.12', 'one cell \u00F7 everyone'],
-                    ['Marginal', '24 \u00F7 100 = 0.24', 'a row or column total \u00F7 everyone'],
-                    ['Conditional', '12 \u00F7 25 = 0.48', 'one cell \u00F7 its row or column total']];
-      rows.forEach(([k, v, r], j) => {
+      const rows = [['Joint', 'P(Hours, Grade)', '12 \u00F7 100 = 0.12', 'one cell \u00F7 everyone'],
+                    ['Marginal', 'P(Grade)', '24 \u00F7 100 = 0.24', 'a row or column total \u00F7 everyone'],
+                    ['Conditional', 'P(Grade | Hours)', '12 \u00F7 25 = 0.48', 'one cell \u00F7 its row or column total']];
+      // column widths from the widest entry, whole table centred
+      const F = [[25, 800], [25, 800], [25, 800], [22, 600]], GAP = 22;
+      const cw = F.map(([z, w], c) => Math.max(...rows.map(r => tw(r[c], z, w))));
+      let x0 = W / 2 - (cw.reduce((a, b) => a + b, 0) + GAP * 3) / 2;
+      const xs = cw.map(w => { const x = x0; x0 += w + GAP; return x; });
+      const tint = [C.ink, C.right, C.ink, C.muted];
+      rows.forEach((r, j) => {
         const y = 900 + j * 46;
-        txt(k, 130, y, 28, 800, C.ink); txt(v, 320, y, 28, 800, C.ink); txt(r, 560, y, 26, 600, C.muted);
+        r.forEach((v, c) => txt(v, xs[c], y, F[c][0], F[c][1], tint[c]));
       });
     }
     ctx.globalAlpha = 1;

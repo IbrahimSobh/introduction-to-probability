@@ -3671,9 +3671,9 @@ within_2sd = 0.95              # 95% between ${70 - 2 * s} and ${70 + 2 * s}` },
   <div style="overflow-x:auto"><table class="cx">
     <thead><tr><th>Kind</th><th>What you read</th><th>Example</th></tr></thead>
     <tbody>
-      <tr><td><b>Joint</b> P(X, Y)</td><td>one cell ÷ everyone</td><td>P(9+ h, A) = 12 ÷ 100 = <b>0.12</b></td></tr>
-      <tr><td><b>Marginal</b> P(X)</td><td>a row or column total ÷ everyone</td><td>P(A) = (1 + 3 + 8 + 12) ÷ 100 = 24 ÷ 100 = <b>0.24</b></td></tr>
-      <tr><td><b>Conditional</b> P(Y | X)</td><td>one cell ÷ its row (or column) total</td><td>P(A | 9+ h) = 12 ÷ 25 = <b>0.48</b></td></tr>
+      <tr><td><b>Joint</b> P(Hours, Grade)</td><td>one cell ÷ everyone</td><td>P(9+ h, A) = 12 ÷ 100 = <b>0.12</b></td></tr>
+      <tr><td><b>Marginal</b> P(Grade)</td><td>a row or column total ÷ everyone</td><td>P(A) = (1 + 3 + 8 + 12) ÷ 100 = 24 ÷ 100 = <b>0.24</b></td></tr>
+      <tr><td><b>Conditional</b> P(Grade | Hours)</td><td>one cell ÷ its row or column total</td><td>P(A | 9+ h) = 12 ÷ 25 = <b>0.48</b></td></tr>
     </tbody>
   </table></div>
   <p>Students who studied 9+ hours got an A twice as often as students overall: 0.48 against 0.24. The marginal in Bayes' theorem (lesson 6) is exactly such a total: the evidence added up over every possible cause.</p>
