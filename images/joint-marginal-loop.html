@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>One grid, three kinds of probability</title>
+<style>
+  html, body { margin: 0; padding: 0; }
+  #stage { position: relative; overflow: hidden; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="c"></canvas></div>
+<script>
+// Source scene for images/joint-marginal-loop.gif (lesson 9, joint and marginal: the basic idea).
+// Render: python render_gif.py joint-marginal-loop.html out.gif --theme warm --offset 32 --width 720
+// ===== CONFIG =====
+const W = 1080, H = 1080;
+const DURATION = 36;
+const PARAMS = new URLSearchParams(location.search);
+// stack = blue stacks (joint), hr = hours totals (orange), gr = grade totals (purple), hi = highlight (gold)
+const THEMES = {
+  dark: { ground: '#0B0F1A', card: '#151D33', line: '#2A3654', surface: '#1B2440', wall: '#141B30',
+          ink: '#F2F4F8', muted: '#8A93A6', grid: null,
+          top: '#7DB0F5', right: '#3F82DA', left: '#2C62AE', hr: '#F0884F', gr: '#9C86F0', hi: '#F2B544', hiInk: '#2A1A00' },
+  warm: { ground: '#FAF8F3', card: '#FFFFFF', line: '#E3DED4', surface: '#E6E0D5', wall: '#EFEBE3',
+          ink: '#1A1A1F', muted: '#6E6A63', grid: '#EFEBE3',
+          top: '#6FA3EA', right: '#2F6BC0', left: '#24569F', hr: '#E8692F', gr: '#6B4FD8', hi: '#F2B544', hiInk: '#3A2500' },
+};
+const THEME = PARAMS.get('theme') || 'warm';
+const C = THEMES[THEME] || THEMES.warm;
+const FONT = '"Inter", "Segoe UI", Arial, sans-serif';
+
+// ===== HELPERS =====
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, t) => a + (b - a) * t;
+const easeInOut = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const seg = (t, a, b, ease = easeInOut) => ease(clamp((t - a) / (b - a)));
+const win = (t, i, o) => seg(t, ...i) * (1 - seg(t, ...o));
+const rrect = (x, y, w, h, r) => { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); };
+function txt(s, x, y, size, weight = 400, color = C.ink, align = 'left') {
+  ctx.font = `${weight} ${size}px ${FONT}`; ctx.fillStyle = color;
+  ctx.textAlign = align; ctx.fillText(s, x, y); ctx.textAlign = 'left';
+}
+function tw(s, size, weight = 400) { ctx.font = `${weight} ${size}px ${FONT}`; return ctx.measureText(s).width; }
+function bg() {
+  ctx.fillStyle = C.ground; ctx.fillRect(0, 0, W, H);
+  if (!C.grid) return;
+  ctx.fillStyle = C.grid;
+  for (let x = 0; x < W; x += 44) ctx.fillRect(x, 0, 1, H);
+  for (let y = 0; y < H; y += 44) ctx.fillRect(0, y, W, 1);
+}
+function mix(c1, c2, f) {
+  const p = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
+  const [a, b] = [p(c1), p(c2)];
+  return '#' + a.map((v, i) => Math.round(lerp(v, b[i], f)).toString(16).padStart(2, '0')).join('');
+}
+
+const cv = document.getElementById('c');
+cv.width = W; cv.height = H;
+document.getElementById('stage').style.cssText += `width:${W}px;height:${H}px`;
+const ctx = cv.getContext('2d', { willReadFrequently: true });
+
+// ===== DATA (lesson 9: 100 students) =====
+// COUNT[h][g]: h = hours row (0-2, 3-5, 6-8, 9+), g = grade column (D, C, B, A)
+const COUNT = [[8, 6, 3, 1], [6, 10, 8, 3], [2, 8, 12, 8], [1, 3, 9, 12]];
+const HOURS = ['0–2 h', '3–5 h', '6–8 h', '9+ h'], GRADES = ['D', 'C', 'B', 'A'];
+const ROWSUM = COUNT.map(r => r.reduce((a, b) => a + b, 0));                 // 18 27 30 25
+const COLSUM = [0, 1, 2, 3].map(g => COUNT.reduce((a, r) => a + r[g], 0));   // 17 27 32 24
+
+// ===== ISOMETRIC GEOMETRY =====
+// floor point (g, h) at height z: grade runs down-right, hours runs down-left; back corner on top
+const XB = 540, YB = 480, CX = 64, CY = 37, HS = 12, WS = 6.4;   // HS px per student in a stack, WS on a wall
+const P = (g, h, z = 0) => [XB + (g - h) * CX, YB + (g + h) * CY - z];
+function poly(pts, fill, alpha = 1, stroke = null) {
+  ctx.globalAlpha = alpha; ctx.beginPath();
+  pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath();
+  ctx.fillStyle = fill; ctx.fill();
+  if (stroke) { ctx.lineWidth = 1.2; ctx.strokeStyle = stroke; ctx.stroke(); }
+  ctx.globalAlpha = 1;
+}
+// a box on the floor from (g0,h0) to (g1,h1), z pixels tall
+function box(g0, h0, g1, h1, z, cols, alpha = 1) {
+  if (z <= 0.5 || alpha <= 0) return;
+  const [top, right, left] = cols, edge = mix(top, '#FFFFFF', 0.35);
+  poly([P(g1, h0), P(g1, h1), P(g1, h1, z), P(g1, h0, z)], right, alpha, edge);   // face toward +g
+  poly([P(g0, h1), P(g1, h1), P(g1, h1, z), P(g0, h1, z)], left, alpha, edge);    // face toward +h
+  poly([P(g0, h0, z), P(g1, h0, z), P(g1, h1, z), P(g0, h1, z)], top, alpha, edge);
+}
+const STACK = [C.top, C.right, C.left];
+const shade = c => [mix(c, '#FFFFFF', 0.25), c, mix(c, '#000000', 0.22)];
+
+// ===== TIMELINE (seconds) =====
+const STEPS = ['Start', 'Joint', 'Hours totals', 'Grade totals', 'Conditional', 'Takeaway'];
+const RESET = 35.2;
+const SW = [[null, 3.5], [3.5, 8.5], [8.5, 14.5], [14.5, 23.5], [23.5, 29.5], [29.5, null]];
+function stepLevel(s, i) {
+  const [a, b] = SW[i];
+  return (a === null ? 1 : seg(s, a - 0.1, a + 0.1)) * (1 - (b === null ? 0 : seg(s, b - 0.1, b + 0.1)));
+}
+const JOINT = 4.0;                                   // gold cell from here on
+const HRS = h => 9.0 + h * 1.2, GRS = g => 15.0 + g * 1.2, SLIDE = 1.0;   // one row (or column) at a time
+const A_HI = 20.0;                                   // grade A total lights up
+const COND = [[23.7, 24.4], [29.5, 30.1]];           // other rows fade, then come back
+// captions: [window, meaning in words, detail, formula, formula colour role]
+const CAPS = [
+  [[null, 3.5], '100 students, sorted two ways: hours and grade', 'Each stack is one cell: the students with that pair', null, 'ink'],
+  [[3.5, 8.5], 'P(9+ h, A): studies 9+ h AND gets an A', 'Joint: the one gold cell, out of all 100 students', 'P(9+ h, A) = 12 \u00F7 100 = 0.12', 'ink'],
+  [[8.5, 14.5], 'Push each row onto the left wall: the hours totals', 'Add out the grade: each row\u2019s students, whatever their grade', 'Hours totals: 18 + 27 + 30 + 25 = 100', 'hr'],
+  [[14.5, 19.8], 'Push each column onto the right wall: the grade totals', 'Add out the hours: each column\u2019s students, whatever their hours', 'Grade totals: 17 + 27 + 32 + 24 = 100', 'gr'],
+  [[19.8, 23.5], 'P(A): gets an A, no matter how many hours', 'Marginal: the whole gold A column, out of all 100', 'P(A) = (1 + 3 + 8 + 12) \u00F7 100 = 24 \u00F7 100 = 0.24', 'gr'],
+  [[23.5, 29.5], 'P(A | 9+ h): gets an A, given they study 9+ h', 'Of the 25 who study 9+ h, 12 got an A and 13 did not', 'P(A | 9+ h) = 12 \u00F7 25 = 0.48', 'ink'],
+  [[29.5, null], 'Three questions, one grid:', null, null, 'ink'],
+];
+function capLevel(s, [a, b]) {
+  return (a === null ? clamp(1 - seg(s, 3.4, 3.6) + seg(s, RESET - 0.1, RESET)) : seg(s, a - 0.1, a + 0.1)) * (1 - (b === null ? 0 : seg(s, b - 0.1, b + 0.1)));
+}
+
+// ===== DRAW PIECES =====
+function stepBar(s, cy) {
+  const size = 22, h = 42, gap = 8;
+  const ws = STEPS.map(n => tw(n, size, 700) + 30);
+  let x = W / 2 - (ws.reduce((a, b) => a + b, 0) + gap * (STEPS.length - 1)) / 2;
+  STEPS.forEach((n, i) => {
+    const lv = stepLevel(s, i);
+    rrect(x, cy - h / 2, ws[i], h, h / 2);
+    ctx.fillStyle = mix(C.card, C.ink, lv); ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = mix(C.line, C.ink, lv); ctx.stroke();
+    txt(n, x + ws[i] / 2, cy + 8, size, 700, mix(C.muted, C.ground, lv), 'center');
+    x += ws[i] + gap;
+  });
+}
+
+// how far row h has been pushed onto the left wall, and column g onto the right wall (0..1)
+const rowPush = (s, h, g) => seg(s, HRS(h) + g * 0.1, HRS(h) + g * 0.1 + SLIDE);
+const colPush = (s, g, h) => seg(s, GRS(g) + h * 0.1, GRS(g) + h * 0.1 + SLIDE);
+
+function walls(s, cond) {
+  const WH = 236;
+  poly([P(0, 0), P(0, 4), P(0, 4, WH), P(0, 0, WH)], C.wall, 1, C.line);   // left wall: plane g = 0
+  poly([P(0, 0), P(4, 0), P(4, 0, WH), P(0, 0, WH)], C.wall, 1, C.line);   // right wall: plane h = 0
+  // hours totals on the left wall: each row's stacks pile up as segments
+  for (let h = 0; h < 4; h++) {
+    const dim = lerp(1, h === 3 ? 1 : 0.25, cond);
+    let z = 0;
+    for (let g = 0; g < 4; g++) {
+      const a = seg(rowPush(s, h, g), 0.8, 1, x => x);
+      const dz = COUNT[h][g] * WS;
+      if (a > 0) poly([P(0, h + .2, z), P(0, h + .8, z), P(0, h + .8, z + dz), P(0, h + .2, z + dz)],
+        mix(C.hr, '#FFFFFF', g % 2 ? 0.18 : 0), a * dim, mix(C.hr, '#FFFFFF', 0.5));
+      z += dz;
+    }
+    const full = seg(s, HRS(h) + 0.3 + SLIDE, HRS(h) + 0.6 + SLIDE);
+    if (full > 0) {
+      const [x, y] = P(0, h + .5, z);
+      ctx.globalAlpha = full * dim; txt(String(ROWSUM[h]), x - 6, y - 12, 28, 800, C.hr, 'center'); ctx.globalAlpha = 1;
+    }
+  }
+  // grade totals on the right wall
+  for (let g = 0; g < 4; g++) {
+    const dim = lerp(1, 0.25, cond);
+    let z = 0;
+    for (let h = 0; h < 4; h++) {
+      const a = seg(colPush(s, g, h), 0.8, 1, x => x);
+      const dz = COUNT[h][g] * WS;
+      if (a > 0) poly([P(g + .2, 0, z), P(g + .8, 0, z), P(g + .8, 0, z + dz), P(g + .2, 0, z + dz)],
+        mix(C.gr, '#FFFFFF', h % 2 ? 0.2 : 0), a * dim, mix(C.gr, '#FFFFFF', 0.5));
+      z += dz;
+    }
+    const full = seg(s, GRS(g) + 0.3 + SLIDE, GRS(g) + 0.6 + SLIDE);
+    if (full > 0) {
+      const [x, y] = P(g + .5, 0, z);
+      ctx.globalAlpha = full * dim; txt(String(COLSUM[g]), x + 6, y - 12, 28, 800, C.gr, 'center'); ctx.globalAlpha = 1;
+    }
+    // the A total lights up for P(A)
+    const hi = g === 3 ? seg(s, A_HI, A_HI + 0.4) * (1 - seg(s, ...COND[0])) : 0;
+    if (hi > 0) {
+      ctx.globalAlpha = hi; ctx.lineWidth = 5; ctx.strokeStyle = C.hi; ctx.beginPath();
+      [P(g + .14, 0, -4), P(g + .86, 0, -4), P(g + .86, 0, z + 6), P(g + .14, 0, z + 6)].forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+      ctx.closePath(); ctx.stroke(); ctx.globalAlpha = 1;
+    }
+  }
+  // the 9+ h total lights up in the conditional step
+  if (cond > 0) {
+    const z = ROWSUM[3] * WS;
+    ctx.globalAlpha = cond; ctx.lineWidth = 5; ctx.strokeStyle = C.hi; ctx.beginPath();
+    [P(0, 3.14, -4), P(0, 3.86, -4), P(0, 3.86, z + 6), P(0, 3.14, z + 6)].forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+    ctx.closePath(); ctx.stroke(); ctx.globalAlpha = 1;
+  }
+  // wall titles
+  const ha = seg(s, HRS(0), HRS(0) + 0.5), ga = seg(s, GRS(0), GRS(0) + 0.5);
+  ctx.globalAlpha = ha; txt('hours totals', 250, 330, 30, 800, C.hr, 'right'); ctx.globalAlpha = 1;
+  ctx.globalAlpha = ga; txt('grade totals', 830, 330, 30, 800, C.gr); ctx.globalAlpha = 1;
+}
+
+function floorAndLabels() {
+  poly([P(0, 0), P(4, 0), P(4, 4), P(0, 4)], C.surface, 0.55, C.line);
+  ctx.lineWidth = 1; ctx.strokeStyle = C.line;
+  for (let k = 1; k < 4; k++) {
+    ctx.beginPath(); ctx.moveTo(...P(k, 0)); ctx.lineTo(...P(k, 4)); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(...P(0, k)); ctx.lineTo(...P(4, k)); ctx.stroke();
+  }
+  GRADES.forEach((n, g) => { const [x, y] = P(g + .5, 4.45); txt(n, x - 8, y + 10, 30, 800, C.ink, 'center'); });
+  HOURS.forEach((n, h) => { const [x, y] = P(4.35, h + .5); txt(n, x + 10, y + 12, 26, 700, C.ink); });
+  const [gx, gy] = P(0.2, 5.1); txt('grade', gx - 24, gy + 8, 26, 600, C.muted, 'right');
+  const [hx, hy] = P(5.0, 0.0); txt('hours of study', hx + 16, hy + 14, 26, 600, C.muted);
+}
+
+function stacks(s, cond) {
+  const order = [];
+  for (let h = 0; h < 4; h++) for (let g = 0; g < 4; g++) order.push([g + h, g, h]);
+  order.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const joint = seg(s, JOINT, JOINT + 0.5);
+  const aCol = seg(s, A_HI, A_HI + 0.5) * (1 - seg(s, ...COND[0]));   // the whole A column, for P(A)
+  const gold = (g, h) => Math.max(g === 3 && h === 3 ? joint : 0, g === 3 ? aCol : 0);
+  for (const [, g, h] of order) {
+    const z = COUNT[h][g] * HS;
+    const a = h === 3 ? 1 : lerp(1, 0.14, cond);
+    const cols = STACK.map((c, i) => mix(c, shade(C.hi)[i], gold(g, h)));
+    box(g + .12, h + .12, g + .88, h + .88, z, cols, a);
+  }
+  // counts on every stack that the current probability uses
+  for (let h = 0; h < 4; h++) for (let g = 0; g < 4; g++) {
+    const a = Math.max(g === 3 && h === 3 ? joint : 0, g === 3 ? aCol : 0, h === 3 ? cond : 0);
+    if (a <= 0) continue;
+    const [x, y] = P(g + .5, h + .5, COUNT[h][g] * HS);
+    const lab = String(COUNT[h][g]), big = g === 3 && h === 3;
+    ctx.globalAlpha = a;
+    const bw = tw(lab, big ? 32 : 26, 800) + 16;
+    rrect(x - bw / 2, y - (big ? 52 : 46), bw, big ? 40 : 34, 8); ctx.fillStyle = C.card; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = gold(g, h) > 0.5 ? C.hi : C.line; ctx.stroke();
+    txt(lab, x, y - (big ? 21 : 20), big ? 32 : 26, 800, C.ink, 'center');
+    ctx.globalAlpha = 1;
+  }
+}
+
+// see-through copies that slide to the walls while the pushes run
+function ghosts(s) {
+  for (let h = 3; h >= 0; h--) for (let g = 3; g >= 0; g--) {
+    const p = rowPush(s, h, g);
+    if (p > 0 && p < 1) {
+      const gg = lerp(g, 0, p), z = lerp(COUNT[h][g] * HS, COUNT[h][g] * WS, p);
+      box(gg + .12, h + .2, gg + .5, h + .8, z, shade(C.hr), 0.75 * (1 - seg(p, 0.85, 1)));
+    }
+    const q = colPush(s, g, h);
+    if (q > 0 && q < 1) {
+      const hh = lerp(h, 0, q), z = lerp(COUNT[h][g] * HS, COUNT[h][g] * WS, q);
+      box(g + .2, hh + .12, g + .8, hh + .5, z, shade(C.gr), 0.75 * (1 - seg(q, 0.85, 1)));
+    }
+  }
+}
+
+function captions(s) {
+  CAPS.forEach(([w, say, detail, sum, role], i) => {
+    const a = clamp(2 * capLevel(s, w) - 1);
+    if (a <= 0) return;
+    ctx.globalAlpha = a;
+    txt(say, W / 2, 846, 32, 800, C.ink, 'center');
+    if (detail) txt(detail, W / 2, 886, 26, 600, C.muted, 'center');
+    if (sum) {
+      const bw = tw(sum, 32, 800) + 44;
+      rrect(W / 2 - bw / 2, 908, bw, 58, 14); ctx.fillStyle = C.surface; ctx.fill();
+      txt(sum, W / 2, 948, 32, 800, C[role], 'center');
+    }
+    if (i === 6) {   // the three kinds, one line each
+      const rows = [['Joint', '12 \u00F7 100 = 0.12', 'one cell \u00F7 everyone'],
+                    ['Marginal', '24 \u00F7 100 = 0.24', 'a row or column total \u00F7 everyone'],
+                    ['Conditional', '12 \u00F7 25 = 0.48', 'one cell \u00F7 its row or column total']];
+      rows.forEach(([k, v, r], j) => {
+        const y = 900 + j * 46;
+        txt(k, 130, y, 28, 800, C.ink); txt(v, 320, y, 28, 800, C.ink); txt(r, 560, y, 26, 600, C.muted);
+      });
+    }
+    ctx.globalAlpha = 1;
+  });
+}
+
+function draw(t) {
+  const s = t < RESET ? t : 0;   // story time; after the hidden reset, show the start again
+  bg();
+  txt('One grid, three kinds of probability', W / 2, 100, 48, 800, C.ink, 'center');
+  txt('100 students, by hours of study per week and by grade', W / 2, 146, 28, 400, C.muted, 'center');
+  stepBar(s, 200);
+  const cond = win(s, ...COND);
+  walls(s, cond);
+  floorAndLabels();
+  stacks(s, cond);
+  ghosts(s);
+  captions(s);
+  // short fade hides the reset back to the start
+  const fade = seg(t, RESET - 0.5, RESET) * (1 - seg(t, RESET, RESET + 0.4));
+  if (fade > 0) {
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 170, W, H - 170); ctx.clip();
+    ctx.globalAlpha = fade; bg(); ctx.restore(); ctx.globalAlpha = 1;
+  }
+}
+
+// ===== CLOCK =====
+window.seek = s => draw(clamp(s, 0, DURATION));
+window.DURATION = DURATION; window.W = W; window.H = H;
+window.ready = document.fonts.ready.then(() => { window.seek(0); return true; });
+if (!location.search.includes('render')) {
+  const t0 = performance.now();
+  (function loop() { window.seek(((performance.now() - t0) / 1000) % DURATION); requestAnimationFrame(loop); })();
+}
+</script>
+</body>
+</html>
