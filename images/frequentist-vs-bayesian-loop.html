@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Same 10 tosses, two estimates</title>
+<style>
+  html, body { margin: 0; padding: 0; }
+  #stage { position: relative; overflow: hidden; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="c"></canvas></div>
+<script>
+// Source scene for images/frequentist-vs-bayesian-loop.gif (lesson 6, frequentist vs Bayesian).
+// Render: python render_gif.py frequentist-vs-bayesian-loop.html out.gif --theme warm --offset 23 --width 720
+// ===== CONFIG =====
+const W = 1080, H = 1080;
+const DURATION = 27;
+const PARAMS = new URLSearchParams(location.search);
+// fr = frequentist (orange), by = Bayesian (blue): the colours of the lesson 6 chart
+const THEMES = {
+  dark: { ground: '#0B0F1A', card: '#151D33', line: '#2A3654', surface: '#243049',
+          ink: '#F2F4F8', muted: '#8A93A6', grid: null,
+          fr: '#F0884F', by: '#5BA8F0', head: '#E0A33A', headInk: '#2A1A00' },
+  warm: { ground: '#FAF8F3', card: '#FFFFFF', line: '#E3DED4', surface: '#E6E0D5',
+          ink: '#1A1A1F', muted: '#6E6A63', grid: '#EFEBE3',
+          fr: '#D9622B', by: '#2A78D6', head: '#F2B544', headInk: '#3A2500' },
+};
+const THEME = PARAMS.get('theme') || 'warm';
+const C = THEMES[THEME] || THEMES.warm;
+const FONT = '"Inter", "Segoe UI", Arial, sans-serif';
+
+// ===== HELPERS =====
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, t) => a + (b - a) * t;
+const easeInOut = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const easeOut = t => 1 - Math.pow(1 - t, 3);
+const seg = (t, a, b, ease = easeInOut) => ease(clamp((t - a) / (b - a)));
+const rrect = (x, y, w, h, r) => { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); };
+function txt(s, x, y, size, weight = 400, color = C.ink, align = 'left') {
+  ctx.font = `${weight} ${size}px ${FONT}`; ctx.fillStyle = color;
+  ctx.textAlign = align; ctx.fillText(s, x, y); ctx.textAlign = 'left';
+}
+function tw(s, size, weight = 400) { ctx.font = `${weight} ${size}px ${FONT}`; return ctx.measureText(s).width; }
+function bg() {
+  ctx.fillStyle = C.ground; ctx.fillRect(0, 0, W, H);
+  if (!C.grid) return;
+  ctx.fillStyle = C.grid;
+  for (let x = 0; x < W; x += 44) ctx.fillRect(x, 0, 1, H);
+  for (let y = 0; y < H; y += 44) ctx.fillRect(0, y, W, 1);
+}
+function mix(c1, c2, f) {
+  const p = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
+  const [a, b] = [p(c1), p(c2)];
+  return '#' + a.map((v, i) => Math.round(lerp(v, b[i], f)).toString(16).padStart(2, '0')).join('');
+}
+
+const cv = document.getElementById('c');
+cv.width = W; cv.height = H;
+document.getElementById('stage').style.cssText += `width:${W}px;height:${H}px`;
+const ctx = cv.getContext('2d', { willReadFrequently: true });
+
+// ===== DATA (the lesson 6 tosses) =====
+const SEQ = 'HHTHHTHHTH'.split('');
+const HEADS = [0]; SEQ.forEach((c, i) => HEADS.push(HEADS[i] + (c === 'H' ? 1 : 0)));   // heads after n tosses
+const FR = n => HEADS[n] / n;                 // frequentist: heads ÷ tosses
+const BY = n => (HEADS[n] + 1) / (n + 2);     // Bayesian: (heads + 1) ÷ (tosses + 2)
+const pct = p => { const v = Math.round(p * 1000) / 10; return (v % 1 === 0 ? v.toFixed(0) : v.toFixed(1)) + '%'; };
+
+// ===== TIMELINE (seconds) =====
+const GHOST = [0.8, 1.5];                    // Bayesian's imaginary H and T drop in
+const TS = []; { let t = 3.4; for (let k = 1; k <= 10; k++) { TS.push(t); t += k <= 3 ? 2.4 : 1.6; } }
+const END = 21.8, RESET = 26.4;              // takeaway from END; hidden reset at RESET
+const LAND = 0.45, DRAW = 0.4;               // coin drop time, then chart segment time
+const landed = s => TS.filter(a => s >= a + LAND).length;
+
+const STEPS = ['Start', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'Takeaway'];
+const win = i => i === 0 ? [null, TS[0]] : i === 11 ? [END, null] : [TS[i - 1], i === 10 ? END : TS[i]];
+function stepLevel(s, i) {
+  const [a, b] = win(i);
+  const up = a === null ? 1 : seg(s, a - 0.1, a + 0.1);
+  const dn = b === null ? 0 : seg(s, b - 0.1, b + 0.1);
+  return up * (1 - dn);
+}
+const SAYS = [
+  'Before any toss, the Bayesian imagines 1 H and 1 T',
+  'Toss 1, heads: the frequentist jumps to 100%',
+  'Toss 2, heads: the Bayesian moves more slowly',
+  'Toss 3, tails: the frequentist drops further',
+];
+for (let k = 4; k <= 10; k++) SAYS.push(`Toss ${k}, ${SEQ[k - 1] === 'H' ? 'heads' : 'tails'}:  ${pct(FR(k))}  vs  ${pct(BY(k))}`);
+SAYS.push('Same data: 70% vs 66.7%, closer with more tosses');
+
+// ===== DRAW PIECES =====
+function coin(x, y, r, side, ghost, alpha = 1) {
+  if (alpha <= 0) return;
+  ctx.globalAlpha = alpha;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, 7);
+  if (ghost) {
+    ctx.setLineDash([6, 5]); ctx.lineWidth = 3; ctx.strokeStyle = C.muted; ctx.stroke(); ctx.setLineDash([]);
+    txt(side, x, y + r * 0.38, r * 1.05, 800, C.muted, 'center');
+  } else {
+    ctx.fillStyle = side === 'H' ? C.head : C.card; ctx.fill();
+    ctx.lineWidth = 3; ctx.strokeStyle = side === 'H' ? mix(C.head, C.headInk, 0.35) : C.muted; ctx.stroke();
+    txt(side, x, y + r * 0.38, r * 1.05, 800, side === 'H' ? C.headInk : C.ink, 'center');
+  }
+  ctx.globalAlpha = 1;
+}
+
+function stepBar(s, cy) {
+  const size = 22, h = 42, gap = 8;
+  const ws = STEPS.map(n => Math.max(h, tw(n, size, 700) + 28));
+  let x = W / 2 - (ws.reduce((a, b) => a + b, 0) + gap * (STEPS.length - 1)) / 2;
+  STEPS.forEach((n, i) => {
+    const lv = stepLevel(s, i);
+    rrect(x, cy - h / 2, ws[i], h, h / 2);
+    ctx.fillStyle = mix(C.card, C.ink, lv); ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = mix(C.line, C.ink, lv); ctx.stroke();
+    txt(n, x + ws[i] / 2, cy + 8, size, 700, mix(C.muted, C.ground, lv), 'center');
+    x += ws[i] + gap;
+  });
+}
+
+// one jar: title, rule, coins, and its current estimate
+function jar(s, x, y, w, h, col, title, rule, ghosts) {
+  rrect(x, y, w, h, 22); ctx.fillStyle = mix(C.card, col, 0.05); ctx.fill();
+  ctx.lineWidth = 4; ctx.strokeStyle = col; ctx.stroke();
+  txt(title, x + w / 2, y + 46, 34, 800, col, 'center');
+  txt(rule, x + w / 2, y + 80, 24, 600, C.muted, 'center');
+  const r = 22, sp = 56, cx0 = x + w / 2 - sp * 2.5, row0 = y + 122;
+  const slot = j => [cx0 + (j % 6) * sp, row0 + Math.floor(j / 6) * 58];
+  let j = 0;
+  if (ghosts) {
+    ['H', 'T'].forEach((side, g) => {
+      const f = seg(s, GHOST[0] + g * 0.25, GHOST[0] + g * 0.25 + LAND, easeOut);
+      const [cx, cy] = slot(j++);
+      coin(cx, cy - (1 - f) * 70, r, side, true, f);
+    });
+  }
+  SEQ.forEach((side, k) => {
+    const f = seg(s, TS[k], TS[k] + LAND, easeOut);
+    const [cx, cy] = slot(j++);
+    coin(cx, cy - (1 - f) * 70, r, side, false, f);
+  });
+  // the estimate, from the coins that have landed
+  const n = landed(s), hd = HEADS[n], ry = y + h - 50;
+  if (ghosts) {
+    if (s < GHOST[1] + 0.2) txt('no coins yet', x + w / 2, ry, 30, 600, C.muted, 'center');
+    else {
+      txt(`${hd + 1} ÷ ${n + 2} = ${pct(BY(n))}`, x + w / 2, ry, 44, 800, col, 'center');
+      txt(`(${hd} + 1) ÷ (${n} + 2)`, x + w / 2, ry + 36, 24, 600, C.muted, 'center');
+    }
+  } else {
+    if (n === 0) txt('no tosses yet', x + w / 2, ry, 30, 600, C.muted, 'center');
+    else {
+      txt(`${hd} ÷ ${n} = ${pct(FR(n))}`, x + w / 2, ry, 44, 800, col, 'center');
+      txt(`${hd} ${hd === 1 ? 'head' : 'heads'} ÷ ${n} ${n === 1 ? 'toss' : 'tosses'}`, x + w / 2, ry + 36, 24, 600, C.muted, 'center');
+    }
+  }
+}
+
+// race chart: both estimates, one point per toss
+const CX0 = 170, CX1 = 890, CY0 = 920, CY1 = 650;
+const cxAt = k => lerp(CX0, CX1, k / 10), cyAt = p => lerp(CY0, CY1, p);
+function chart(s) {
+  ctx.lineWidth = 2; ctx.strokeStyle = C.muted;
+  ctx.beginPath(); ctx.moveTo(CX0, CY1 - 10); ctx.lineTo(CX0, CY0); ctx.lineTo(CX1 + 10, CY0); ctx.stroke();
+  [0, 0.5, 1].forEach(p => txt(Math.round(p * 100) + '%', CX0 - 14, cyAt(p) + 9, 24, 600, C.muted, 'right'));
+  ctx.setLineDash([8, 8]); ctx.strokeStyle = C.line; ctx.beginPath();
+  ctx.moveTo(CX0, cyAt(0.5)); ctx.lineTo(CX1, cyAt(0.5)); ctx.stroke(); ctx.setLineDash([]);
+  // segments drawn toss by toss
+  const series = [[C.by, k => BY(k), 0, seg(s, GHOST[1], GHOST[1] + 0.3)], [C.fr, k => FR(k), 1, 1]];
+  series.forEach(([col, f, k0, a0]) => {
+    ctx.strokeStyle = col; ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (let k = Math.max(1, k0 + 1); k <= 10; k++) {
+      const p = seg(s, TS[k - 1] + LAND, TS[k - 1] + LAND + DRAW);
+      if (p <= 0) break;
+      const x1 = cxAt(k - 1), y1 = cyAt(f(k - 1)), x2 = cxAt(k), y2 = cyAt(f(k));
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(lerp(x1, x2, p), lerp(y1, y2, p)); ctx.stroke();
+    }
+    for (let k = k0; k <= 10; k++) {   // dots
+      const a = k === 0 ? a0 : seg(s, TS[k - 1] + LAND + DRAW * 0.8, TS[k - 1] + LAND + DRAW + 0.1);
+      if (a <= 0) continue;
+      ctx.globalAlpha = a; ctx.fillStyle = col;
+      ctx.beginPath(); ctx.arc(cxAt(k), cyAt(f(k)), 8, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+    }
+  });
+  // toss coins along the bottom: the x axis
+  SEQ.forEach((side, k) => coin(cxAt(k + 1), CY0 + 40, 17, side, false, seg(s, TS[k], TS[k] + LAND)));
+  txt('toss', CX0, CY0 + 49, 22, 600, C.muted, 'center');
+  // end labels in the takeaway
+  const e = seg(s, END, END + 0.5);
+  if (e > 0) {
+    ctx.globalAlpha = e;
+    txt('70%', CX1 + 18, cyAt(FR(10)) - 6, 30, 800, C.fr);
+    txt('66.7%', CX1 + 18, cyAt(BY(10)) + 30, 30, 800, C.by);
+    ctx.globalAlpha = 1;
+  }
+}
+
+function draw(t) {
+  const s = t < RESET ? t : 0;   // story time; after the hidden reset, show the start again
+  bg();
+  txt('Same 10 tosses, two estimates', W / 2, 108, 50, 800, C.ink, 'center');
+  txt('A coin lands heads 7 times in 10 tosses. Is it fair?', W / 2, 156, 28, 400, C.muted, 'center');
+  stepBar(s, 214);
+  jar(s, 110, 258, 410, 300, C.fr, 'Frequentist', 'heads ÷ tosses', false);
+  jar(s, 560, 258, 410, 300, C.by, 'Bayesian', '(heads + 1) ÷ (tosses + 2)', true);
+  // one caption per step; key ones get a band
+  STEPS.forEach((_, i) => {
+    const a = clamp(2 * stepLevel(s, i) - 1);
+    if (a <= 0) return;
+    ctx.globalAlpha = a;
+    if (i === 0 || i === 1 || i === 11) {
+      const bw = tw(SAYS[i], 30, 700) + 40;
+      rrect(W / 2 - bw / 2, 600 - 38, bw, 52, 12); ctx.fillStyle = C.surface; ctx.fill();
+    }
+    txt(SAYS[i], W / 2, 600, 30, 700, C.ink, 'center');
+    ctx.globalAlpha = 1;
+  });
+  chart(s);
+  // short fade hides the reset back to the start
+  const fade = seg(t, RESET - 0.5, RESET) * (1 - seg(t, RESET, RESET + 0.4));
+  if (fade > 0) {
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 180, W, H - 180); ctx.clip();
+    ctx.globalAlpha = fade; bg(); ctx.restore(); ctx.globalAlpha = 1;
+  }
+}
+
+// ===== CLOCK =====
+window.seek = s => draw(clamp(s, 0, DURATION));
+window.DURATION = DURATION; window.W = W; window.H = H;
+window.ready = document.fonts.ready.then(() => { window.seek(0); return true; });
+if (!location.search.includes('render')) {
+  const t0 = performance.now();
+  (function loop() { window.seek(((performance.now() - t0) / 1000) % DURATION); requestAnimationFrame(loop); })();
+}
+</script>
+</body>
+</html>
