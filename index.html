@@ -973,7 +973,7 @@ print(share)                            # close to 1/6 = 0.167`,
   DS.quiz(document.querySelector("#why .quizbox"), [
     { q: "An event has probability 0. What does that mean?", options: ["It is certain to happen", "It can't happen", "It happens half the time", "We don't know anything about it"], answer: 1,
       why: "Probability runs from 0 (impossible) to 1 (certain)." },
-    { q: "When rolling a die, what is the event \"an even number\"?", options: ["The single outcome 2", "The group of outcomes 2, 4 and 6", "Rolling the die twice", "The number of possible outcomes"], answer: 1,
+    { q: "When rolling a die, what is the event \"an even number\"?", options: ["The single outcome 2, the first even one", "The group of outcomes 2, 4 and 6", "Rolling the same die two times", "The number of possible outcomes"], answer: 1,
       why: "An event is a group of outcomes we care about; \"even\" groups 2, 4 and 6." },
     { q: "The bus was late on 30 of the last 200 mornings, so P(late) ≈ 15%. Which approach is this?", options: ["Classical", "Subjective", "Frequency", "Complement"], answer: 2,
       why: "Using the share of times something happened in many past trials is the frequency approach." },
@@ -1147,11 +1147,11 @@ omega - A                    # complement: {1, 3, 5}`, lines: { A: 2, B: 3, unio
   document.head.append(DS.el("style", {}, "#sets [aria-pressed=\"true\"] { background: var(--surface-2); border-color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); }"));
 
   DS.quiz(document.querySelector("#sets .quizbox"), [
-    { q: "What is the sample space Ω?", options: ["The most likely outcome", "The set of all possible outcomes", "An event that can't happen", "The probability of an event"], answer: 1,
+    { q: "What is the sample space Ω?", options: ["The outcome that is most likely", "The set of all possible outcomes", "An event that can never happen", "The probability of one event"], answer: 1,
       why: "Ω contains every possible outcome of the experiment; events are parts of it." },
     { q: "For a die roll, A = {2, 4, 6} and B = {4, 5, 6}. What is A ∩ B?", options: ["{2, 4, 5, 6}", "{1, 3, 5}", "{4, 6}", "{5}"], answer: 2,
       why: "The intersection (\"and\") keeps the outcomes in both sets: 4 and 6." },
-    { q: "Two events are mutually exclusive when…", options: ["they always happen together", "they can't happen at the same time", "one of them is certain", "they have the same probability"], answer: 1,
+    { q: "Two events are mutually exclusive when…", options: ["they always happen together, never alone", "they can't happen at the same time", "one of them is certain to happen", "they have exactly the same probability"], answer: 1,
       why: "Mutually exclusive events have no outcomes in common: their intersection is empty." },
   ]);
 })();
@@ -2867,9 +2867,9 @@ p_sick_given_pos = true_pos / positives   # Bayes: 9 / 98 = 9%`, "medical_test.p
   reset();
 
   DS.quiz(document.querySelector("#bayes .quizbox"), [
-    { q: "To use the law of total probability, the slices A₁, A₂, A₃ must…", options: ["not overlap, and together cover everything", "all have the same probability", "all contain the event B", "overlap a little, so nothing is missed"], answer: 0,
+    { q: "To use the law of total probability, the slices A₁, A₂, A₃ must…", options: ["not overlap, and together cover everything", "all have exactly the same probability", "each contain the whole of the event B", "overlap a little, so that no outcome is ever missed"], answer: 0,
       why: "They must form a partition: every outcome is in exactly one slice. Then the pieces of B add up to all of B, with nothing counted twice or left out." },
-    { q: "A disease is rare and a good test comes back positive. Why can the chance of being sick still be low?", options: ["Because tests are never useful", "Because there are many healthy people, so even a few false alarms outnumber the true positives", "Because the test finds no sick people", "Because positive results are random"], answer: 1,
+    { q: "A disease is rare and a good test comes back positive. Why can the chance of being sick still be low?", options: ["Because medical tests are never useful, however carefully doctors use them", "Because false alarms from many healthy people outnumber the true ones", "Because the test can't find sick people, so every positive result is wrong", "Because positive results are random, like the result of tossing a fair coin"], answer: 1,
       why: "With a low base rate, false positives among the many healthy people can outnumber true positives among the few sick." },
     { q: "A factory has two machines. Machine 1 makes 60% of items (2% of them defective, meaning faulty), machine 2 makes 40% (5% defective). What is P(defect)?", options: ["7%", "3.2%", "3.5%", "2%"], answer: 1,
       why: "Law of total probability: 0.60 × 0.02 + 0.40 × 0.05 = 0.012 + 0.020 = 0.032." },
@@ -3050,9 +3050,9 @@ print(sum(games) / len(games))       # average: close to 0.33`, "dice_game.py");
   DS.quiz(document.querySelector("#rv .quizbox"), [
     { q: "Which of these is a continuous random variable?", options: ["The number of heads in 10 flips", "The number of emails received today", "The time you wait for a bus", "The score on a die"], answer: 2,
       why: "Waiting time can take any value in a range (like 3.27 minutes), so it's continuous; counts are discrete." },
-    { q: "What does the expected value E[X] describe?", options: ["The most likely single value", "The long-run average over many repetitions", "The largest possible value", "How spread out the values are"], answer: 1,
+    { q: "What does the expected value E[X] describe?", options: ["The single value that happens most often", "The long-run average over many repetitions", "The largest value that X can ever take", "How far the values spread from each other"], answer: 1,
       why: "E[X] is the average you'd get over many repetitions; spread is measured by variance and standard deviation." },
-    { q: "For a continuous random variable, how do we find P(2 ≤ X ≤ 5)?", options: ["Read the height of the PDF at 5", "The area under the PDF between 2 and 5", "Add the PMF values at 2, 3, 4 and 5", "It is always 0"], answer: 1,
+    { q: "For a continuous random variable, how do we find P(2 ≤ X ≤ 5)?", options: ["Read the height of the PDF curve at x = 5", "The area under the PDF between 2 and 5", "Add the PMF values at 2, 3, 4 and 5", "It is always 0 for any continuous X"], answer: 1,
       why: "For continuous variables, probabilities are areas under the density curve." },
   ]);
 })();
@@ -3485,7 +3485,7 @@ within_2sd = 0.95              # 95% between ${70 - 2 * s} and ${70 + 2 * s}` },
   document.head.append(DS.el("style", {}, "#dist [aria-pressed=\"true\"] { background: var(--surface-2); border-color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); }"));
 
   DS.quiz(document.querySelector("#dist .quizbox"), [
-    { q: "Why is the number of heads in 100 tosses of a fair coin close to a bell shape?", options: ["Because each single toss is bell-shaped", "Because it is a sum of many independent 0/1 results, so the Central Limit Theorem applies", "Because coins are always biased", "It isn't: the chart is flat"], answer: 1,
+    { q: "Why is the number of heads in 100 tosses of a fair coin close to a bell shape?", options: ["Because each single toss is bell-shaped, and so the total is as well", "Because it is a sum of many independent results (the Central Limit Theorem)", "Because real coins are always biased, which pulls the total to the middle", "It isn't: the chart is flat, because every total is equally likely"], answer: 1,
       why: "Each toss is just 0 or 1, but the total of many independent tosses is approximately Normal: that is the Central Limit Theorem." },
     { q: "You toss a coin 20 times and count the heads. Which distribution is this?", options: ["Binomial", "Exponential", "Geometric", "Uniform"], answer: 0,
       why: "Binomial counts the successes in a fixed number of independent yes/no trials." },
@@ -4097,9 +4097,9 @@ r = st.correlation(ice_cream, drownings)   # strongly positive...
   // Spread the correct answer index across positions 0-3.
   // 10 direct questions on the core ideas, covering all nine lessons; one clearly correct answer each.
   const finalQs = [
-    { q: "What does a probability of 0.75 mean?", options: ["The event is impossible", "The event happens 75 times", "The event is fairly likely: 3 chances in 4", "The event is certain"], answer: 2,
+    { q: "What does a probability of 0.75 mean?", options: ["The event is impossible: it never happens", "The event happens 75 times, however often you try", "The event is fairly likely: 3 chances in 4", "The event is certain: it always happens"], answer: 2,
       why: "Probability runs from 0 (impossible) to 1 (certain); 0.75 means 3 chances in 4." },
-    { q: "For one die roll, A = \"even\" and B = \"odd\". What is true?", options: ["A and B are mutually exclusive", "A ∩ B = {2, 4, 6}", "A ∪ B is empty", "A is the complement of Ω"], answer: 0,
+    { q: "For one die roll, A = \"even\" and B = \"odd\". What is true?", options: ["A and B are mutually exclusive", "A ∩ B = {2, 4, 6}, the even rolls", "A ∪ B is empty: it has no outcomes", "A is the complement of Ω"], answer: 0,
       why: "No roll is both even and odd, so A ∩ B is empty: the events are mutually exclusive." },
     { q: "In how many ways can you choose 2 friends out of 4 to invite (order doesn't matter)?", options: ["8", "12", "6", "16"], answer: 2,
       why: "Ordered picks: 4 × 3 = 12. Each pair appears 2! = 2 times, so 12 ÷ 2 = 6 combinations." },
@@ -4109,13 +4109,13 @@ r = st.correlation(ice_cream, drownings)   # strongly positive...
       why: "Zoom into the 10 chess players: 6 of them play piano, so P(piano | chess) = 6/10." },
     { q: "A coin is tossed and a die is rolled. What is P(heads and an even number)?", options: ["1/2", "1/4", "1/12", "3/6"], answer: 1,
       why: "The coin and the die are independent, so multiply: P(heads) × P(even) = 1/2 × 1/2 = 1/4. Counting check: H2, H4 and H6 are 3 of the 12 results." },
-    { q: "A test for a rare condition is positive. Why might the chance of having it still be low?", options: ["Because the test is random", "Because false alarms among the many healthy people can outnumber the true positives", "Because Bayes' theorem doesn't apply to tests", "Because the condition is common"], answer: 1,
+    { q: "A test for a rare condition is positive. Why might the chance of having it still be low?", options: ["Because the test gives a random result, like tossing a coin", "Because false alarms can outnumber the true positives", "Because Bayes' theorem doesn't apply to medical tests at all", "Because the condition is common, so most people already have it"], answer: 1,
       why: "With a low base rate, even a good test produces more false positives than true positives." },
     { q: "In a game you win 10 points with probability 0.2 and 0 points otherwise. What is the expected value?", options: ["10 points", "5 points", "2 points", "0.2 points"], answer: 2,
       why: "E[X] = 10 × 0.2 + 0 × 0.8 = 2 points: the long-run average per game." },
     { q: "Which distribution best fits the number of customers arriving at a shop in one hour?", options: ["Poisson", "Normal", "Bernoulli", "Uniform"], answer: 0,
       why: "Poisson counts how many events happen in a fixed time at an average rate." },
-    { q: "Ice cream sales and sunburns are strongly correlated. What can we conclude?", options: ["Ice cream causes sunburn", "They tend to rise together; a third factor (sunny weather) may drive both", "Sunburn causes ice cream sales", "They are independent"], answer: 1,
+    { q: "Ice cream sales and sunburns are strongly correlated. What can we conclude?", options: ["Ice cream causes sunburn, so eating less of it would protect your skin", "They tend to rise together; a third factor (sunny weather) may drive both", "Sunburn causes ice cream sales, because burnt people want to cool down", "They are independent, so knowing one tells you nothing about the other"], answer: 1,
       why: "Correlation shows they move together, not why; sunny weather is a likely confounder." },
   ];
   const fq = document.getElementById("finalQuizBox");
